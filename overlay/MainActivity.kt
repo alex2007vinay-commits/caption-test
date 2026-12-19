@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -31,8 +32,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -47,8 +50,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
-                Surface(Modifier.fillMaxSize()) { TestScreen() }
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) { TestScreen() }
             }
         }
     }
@@ -64,11 +67,12 @@ fun TestScreen() {
     var modelInfo by remember {
         mutableStateOf(if (modelFile.exists()) "Model ready (${modelFile.length() / 1_000_000} MB)" else "No model yet")
     }
-    var videoUri by remember { mutableStateOf<Uri?>(null) }
-    var videoName by remember { mutableStateOf("No video picked") }
-    var maxSec by remember { mutableStateOf("60") }
-    var status by remember { mutableStateOf("Idle") }
-    var result by remember { mutableStateOf("") }
+    var videoUriStr by rememberSaveable { mutableStateOf<String?>(null) }
+    val videoUri: Uri? = videoUriStr?.let { Uri.parse(it) }
+    var videoName by rememberSaveable { mutableStateOf("No video picked") }
+    var maxSec by rememberSaveable { mutableStateOf("60") }
+    var status by rememberSaveable { mutableStateOf("Idle") }
+    var result by rememberSaveable { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
 
     // Keep the screen on while working so Android does not throttle the CPU.
@@ -96,7 +100,10 @@ fun TestScreen() {
     }
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            videoUri = uri
+            try {
+                ctx.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (e: Exception) { }
+            videoUriStr = uri.toString()
             videoName = nameOf(ctx, uri)
         }
     }
